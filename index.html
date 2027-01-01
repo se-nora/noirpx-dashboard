@@ -457,13 +457,18 @@ function videoOf(name, caption) {
 function pictureRow(goal) {
   const words = text => text.replace(/\.(png|mp4)$/, "").replace(/[._\/-]+/g, " ");
   const pictures = [
-    ...(snapshot.goals_repo ? goal.comparisons : []).map(path => [
+    ...(snapshot.goals_repo ? goal.comparisons.filter(path => path.endsWith(".png")) : []).map(path => [
       `${RAW}/${snapshot.goals_repo}/main/${path}`, words(path.replace("docs/comparisons/", ""))]),
     ...goal.pictures.map(name => [pictureUrl(name), words(name.split(".").slice(1, -2).join(".")), name])];
   return pictures.length ? element("div", { class: "pictures" }, ...pictures.map(([url, caption, name]) =>
     url.endsWith(".mp4") ? videoOf(name, caption) : element("a", { href: url, target: "_blank", rel: "noopener noreferrer" },
       element("img", { src: url, alt: caption, loading: "lazy" }), element("span", {}, caption)))) : null;
 }
+
+// Raw files of GitHub do not open as pages, so main of this repository holds a copy.
+const comparisonLinks = goal => goal.comparisons.filter(path => path.endsWith("/index.html")).map(path =>
+  element("p", {}, element("a", { class: "action", target: "_blank", rel: "noopener noreferrer", href: path.replace("docs/", "") },
+    `Open the comparison with its demos: ${path.split("/")[2]}`)));
 
 function renderBlocked() {
   const blocked = snapshot.queue.filter(goal => goal.state === "blocked"), goals = searched(blocked);
@@ -472,7 +477,7 @@ function renderBlocked() {
       element("span", { class: "title" }, element("span", { class: "dot critical" }), goal.title || goal.id),
       facts(priorityChip(goal), goal.complexity && `complexity ${goal.complexity} of 10`, runnerName(...goal.runners))),
     element("div", { class: "id" }, goalId(goal.id, goal.path)),
-    prose(reasonText(goal.reason)), pictureRow(goal),
+    prose(reasonText(goal.reason)), ...comparisonLinks(goal), pictureRow(goal),
     answerControl(goal), messageControl("feedback", "blocked", goal.id, goal.title))));
   if (!goals.length) byId("blocked").append(emptyText(blocked, "Nothing is blocked."));
   byId("blocked-count").textContent = countOf(goals, blocked);
