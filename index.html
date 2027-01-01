@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self' https://raw.githubusercontent.com; media-src blob:; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Noirpx autoloop</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --line: #e7e7e7; --axis: #c2c2c2; --series: #257de0; --series-lift: #1b64be;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --idle: #c2c2c2; --finished: #0e97a7; --link: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --line: #303030; --axis: #474747; --series: #338ced; --series-lift: #6aabf1; --idle: #666666; --finished: #35b6c6; --link: #6aabf1;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 16px 20px 64px; }
+h1 { font-size: 22px; line-height: 1.25; margin: 0; font-weight: 650; }
+h2 { font-size: 16px; margin: 36px 0 10px; font-weight: 650; }
+h2 .count { color: var(--ink-2); font-weight: 400; margin-left: 6px; }
+p { margin: 0; }
+.muted { color: var(--ink-2); }
+.small { font-size: 13px; }
+header { position: sticky; top: 0; z-index: 1; padding: 12px 0; background: var(--page); display: grid; grid-template-columns: 1fr minmax(0, 360px) 1fr; gap: 12px 20px; align-items: center; }
+#status { text-align: right; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: var(--idle); }
+.dot.good { background: var(--good); } .dot.warning { background: var(--warning); } .dot.critical { background: var(--critical); } .dot.finished { background: var(--finished); }
+.chip { --tint: var(--idle); display: inline-block; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--tint) 65%, var(--axis)); border-radius: 9px; background: color-mix(in srgb, var(--tint) 30%, var(--surface)); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.runner { white-space: nowrap; }
+.runner i, .ramp i { display: inline-block; border: 1px solid var(--axis); }
+.runner i { width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--idle); }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; color: var(--ink-2); font-size: 13px; }
+.ramp { display: inline-flex; vertical-align: -1px; margin: 0 6px; }
+.ramp i { width: 14px; height: 12px; border-width: 1px 0; }
+.notice { margin-top: 4px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--critical); border-radius: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 8px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tile { background: var(--surface); padding: 14px 16px; }
+.tile b { display: block; font-size: 28px; line-height: 1.2; font-weight: 600; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.item { padding: 14px 16px; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; }
+.item .top { display: flex; flex-wrap: wrap; gap: 2px 16px; justify-content: space-between; }
+.item .title { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.item p { overflow-wrap: anywhere; max-width: 80ch; }
+.prose { margin-top: 6px; }
+.prose p + p, .prose p + ul, .prose ul + p, .prose ul + ul { margin-top: 8px; }
+.prose ul { margin: 0; padding: 0 0 0 20px; max-width: 80ch; overflow-wrap: anywhere; }
+.prose .choice { list-style: none; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+.prose .choice li { display: grid; grid-template-columns: 1.6em 1fr; padding: 7px 12px; }
+.prose .choice li + li { border-top: 1px solid var(--line); }
+.prose b { font-weight: 600; }
+.pick { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--axis); border-radius: 9px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--page); border-radius: 4px; padding: 1px 4px; }
+.pictures { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
+.pictures > * { color: var(--ink-2); font-size: 12px; text-decoration: none; }
+.pictures img, .pictures video { display: block; height: 150px; min-width: 100px; max-width: 100%; object-fit: contain; background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
+.pictures span { display: block; max-width: 266px; overflow-wrap: anywhere; }
+.id { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); overflow-wrap: anywhere; }
+.empty { padding: 14px 16px; color: var(--ink-2); }
+.chart { padding: 16px; }
+.plot { display: flex; height: 150px; align-items: stretch; border-bottom: 1px solid var(--axis); }
+.day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; background: none; border: 0; padding: 0 1px; color: var(--ink); font: inherit; font-size: 12px; cursor: default; }
+.day i { display: block; width: 100%; max-width: 24px; background: var(--series); border-radius: 4px 4px 0 0; }
+.day:hover i, .day:focus-visible i { background: var(--series-lift); }
+.day:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+.ticks { display: flex; font-size: 12px; color: var(--ink-2); padding-top: 4px; }
+.ticks span { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; white-space: nowrap; }
+#tip { position: fixed; z-index: 2; pointer-events: none; background: var(--ink); color: var(--surface); padding: 5px 9px; border-radius: 6px; font-size: 13px; }
+details { margin-top: 12px; font-size: 13px; }
+summary { cursor: pointer; color: var(--ink-2); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+input, select, button.more { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 7px; padding: 7px 10px; }
+#search { width: 100%; min-width: 0; }
+button.more { margin-top: 10px; cursor: pointer; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-2); }
+th, td { padding: 9px 12px; vertical-align: top; border-top: 1px solid var(--line); }
+thead th { border-top: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.state { white-space: nowrap; }
+td.why { color: var(--ink-2); overflow-wrap: anywhere; min-width: 220px; }
+#days { width: auto; } #days th, #days td { padding: 3px 12px 3px 0; font-size: 13px; }
+dl { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 6px 20px; margin: 0; padding: 14px 16px; }
+dt { color: var(--ink-2); } dd { margin: 0; overflow-wrap: anywhere; }
+.id a { color: inherit; }
+.id a:hover { color: var(--link); }
+.action { color: var(--link); font-size: 13px; }
+.message summary { color: var(--link); }
+.message textarea { display: block; width: 100%; max-width: 80ch; min-height: 88px; margin: 8px 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: 7px; padding: 8px 10px; resize: vertical; }
+.message button { font: inherit; font-size: 14px; color: var(--surface); background: var(--ink); border: 0; border-radius: 7px; padding: 7px 14px; cursor: pointer; }
+#legend, #go-hint { margin-bottom: 10px; }
+[hidden] { display: none !important; }
+@media (max-width: 900px) {
+  header { grid-template-columns: auto 1fr; }
+  #search { grid-row: 2; grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: 1fr 1fr; }
+  dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: 8px; }
+  .ticks span:nth-child(odd) { visibility: hidden; }
+  .queue thead { display: none; }
+  .queue tr { display: grid; grid-template-columns: auto 1fr auto; border-top: 1px solid var(--line); }
+  .queue td { border-top: 0; } .queue td.why { grid-column: 1 / -1; padding-top: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Noirpx autoloop</h1>
+    <input id="search" type="search" placeholder="Search goals or areas" aria-label="Search goals or areas">
+    <p id="status" role="status"><span class="dot"></span>Loading</p>
+  </header>
+  <p id="notice" class="notice" hidden></p>
+  <div id="content" hidden>
+    <div class="overview">
+      <div class="tiles" id="tiles"></div>
+
+      <h2>Loop settings and gates</h2>
+      <div class="panel"><dl id="loop"></dl></div>
+    </div>
+
+    <h2>Running now<span class="count" id="running-count"></span></h2>
+    <div class="panel" id="running"></div>
+
+    <div class="overview">
+      <h2>Goals landed per day</h2>
+      <div class="panel chart">
+        <div class="plot" id="plot"></div>
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <details><summary>Show as table</summary><table id="days"></table></details>
+      </div>
+    </div>
+
+    <h2>Blocked<span class="count" id="blocked-count"></span></h2>
+    <div class="panel" id="blocked"></div>
+
+    <h2>Queue<span class="count" id="queue-count"></span></h2>
+    <div class="filters">
+      <select id="state" aria-label="State"></select>
+    </div>
+    <p id="legend" class="muted small"></p>
+    <p id="go-hint" class="muted small" hidden>Go starts a goal above the runner limits once its dependencies are merged and nothing blocks it. Force go does not wait for the dependencies. Each opens an issue on GitHub; submit it there. Text you add to the issue goes into the goal's starting prompt. Feedback can change the goal itself: a session works it in before the goal starts. The change shows here within about ten minutes.</p>
+    <div class="panel scroll queue">
+      <table>
+        <thead><tr><th class="num">Priority</th><th>Goal</th><th>State</th><th>Waiting for</th></tr></thead>
+        <tbody id="queue"></tbody>
+      </table>
+      <p class="empty" id="queue-empty" hidden>No goals match.</p>
+    </div>
+    <button class="more" id="more" type="button"></button>
+  </div>
+  <div id="tip" hidden></div>
+</main>
+<script>
+"use strict";
+const POLL_MS = 60000;           // the snapshot itself changes at most every 5 minutes
+const STALE_SECONDS = 45 * 60;   // an unchanged snapshot is pushed every 30 minutes
+const FIRST_ROWS = 40;
+const STATE_NAMES = {
+  ready: "Ready", conflict: "Area in use", waiting: "Waiting", planning: "Planning", blocked: "Blocked",
+};
+// The colours of the terminal dashboard: a goal's state, and what a pass last reported.
+const STATE_COLORS = { ready: "warning", conflict: "critical", waiting: "idle", planning: "series", blocked: "critical" };
+const PASS_LEVELS = { PROGRESS: "good", DONE: "finished", BLOCKED: "critical", DEAD: "critical", FAIL: "critical", MISSING: "critical" };
+// On <owner>.github.io/<repository>/ the snapshot is on that repository's `data` branch;
+// anywhere else (a local preview) it lies next to the page.
+const pages = location.hostname.match(/^([^.]+)\.github\.io$/);
+const RAW = "https://raw.githubusercontent.com";
+const branchUrl = branch => pages ? `${RAW}/${pages[1]}/${location.pathname.split("/")[1]}/${branch}/` : "";
+const SOURCE = `${branchUrl("data")}snapshot.json`;
+const pictureUrl = name => `${branchUrl("pictures") || "pictures/"}${name}`;
+
+const byId = id => document.getElementById(id);
+let snapshot = null, fetchError = "", showAll = false;
+
+// All snapshot text enters the page as text nodes, never as markup.
+function element(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children.filter(child => child !== null && child !== ""));
+  return node;
+}
+function duration(seconds) {
+  const minutes = Math.max(0, Math.floor(seconds / 60));
+  if (minutes < 1) return "under a minute";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ${minutes % 60} min` : `${Math.floor(hours / 24)} days`;
+}
+const dayName = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const now = () => Date.now() / 1000;
+// The loop applies these issues only when the repository's owner wrote them.
+const actionUrl = (verb, goal, body) => `https://github.com/${snapshot.actions_repo}/issues/new?${
+  new URLSearchParams({ title: `noirpx-loop ${verb} ${goal}`, body })}`;
+const GO_HINT = "<!-- Optional: add below what the goal should know. It goes into the goal's starting prompt. -->\n\n";
+const LONGEST_URL = 8000;        // GitHub refuses longer addresses
+const messageForms = new Map();  // kept across refreshes, so a draft survives them
+const reasonText = reason => reason.replace(/^runtime: /, "");
+
+// The snapshot gives runners and complexities as 256-colour terminal indexes
+// (16 to 231, a cube of 6 steps each for red, green and blue).
+function cubeColor(index) {
+  const step = size => { const n = Math.floor((index - 16) / size) % 6; return n ? 55 + 40 * n : 0; };
+  return `rgb(${step(36)}, ${step(6)}, ${step(1)})`;
+}
+const complexityColor = complexity => cubeColor(snapshot.complexity_colors.split(" ")[complexity - 1]);
+const chip = (text, color, hint) => element("span",
+  { class: "chip", ...(color ? { style: `--tint: ${color}` } : {}), ...(hint ? { title: hint } : {}) }, text);
+const complexityChip = (text, complexity) => complexity
+  ? chip(text, complexityColor(complexity), `Complexity ${complexity} of 10`) : chip(text, "", "No complexity estimate yet");
+const priorityChip = goal => complexityChip(`p${Math.round(goal.priority * 10) / 10}`, goal.complexity);
+const stateChip = goal => chip(goal.next ? "Starts next" : STATE_NAMES[goal.state] || goal.state,
+  `var(--${STATE_COLORS[goal.state] || "idle"})`);
+// A goal that several runners may take fades across their colours.
+function runnerName(...runners) {
+  const colors = Object.fromEntries(snapshot.runner_colors.split(" ").map(entry => entry.split(":")));
+  const stops = runners.map(runner => Object.hasOwn(colors, runner) ? cubeColor(colors[runner]) : "var(--idle)");
+  return element("span", { class: "runner" },
+    element("i", { style: `background: linear-gradient(90deg, ${[...stops, stops.at(-1)].join(", ")})` }), runners.join(", "));
+}
+const facts = (...parts) => element("div", { class: "facts" }, ...parts.filter(Boolean)
+  .map(part => typeof part === "string" ? element("span", {}, part) : part));
+
+function renderStatus() {
+  if (!snapshot) {
+    byId("status").replaceChildren(element("span", { class: "dot critical" }), "No data");
+    byId("notice").textContent = `The snapshot could not be loaded: ${fetchError}. Retrying every minute.`;
+    byId("notice").hidden = false;
+    return;
+  }
+  const age = now() - snapshot.generated;
+  let level = "good", text = "Running";
+  if (age > STALE_SECONDS) [level, text] = ["critical", "No recent update"];
+  else if (snapshot.supervisor_alive !== "yes") [level, text] = ["critical", "Stopped"];
+  else if (snapshot.stop_flag === "set") [level, text] = ["warning", "Stopping"];
+  else if (snapshot.awaiting_reply === "yes") [level, text] = ["warning", "Waiting for a reply"];
+  else if (!snapshot.running.length) [level, text] = ["warning", "Idle"];
+  byId("status").replaceChildren(element("span", { class: `dot ${level}` }), text,
+    element("span", { class: "muted" }, ` · updated ${duration(age)} ago`));
+  const notice = age > STALE_SECONDS
+    ? `No update for ${duration(age)}. The loop's computer may be asleep or offline. This is the last known state.`
+    : fetchError ? `The last refresh failed: ${fetchError}. Retrying every minute.` : "";
+  byId("notice").textContent = notice;
+  byId("notice").hidden = !notice;
+}
+
+function renderTiles() {
+  const landed = snapshot.landed_per_day;
+  const week = landed.slice(-8, -1);
+  const average = week.length ? week.reduce((sum, [, n]) => sum + n, 0) / week.length : 0;
+  const blocked = snapshot.queue.filter(goal => goal.state === "blocked").length;
+  const tile = (value, label, note) => element("div", { class: "tile" }, element("b", {}, String(value)), label,
+    element("div", { class: "muted small" }, note));
+  byId("tiles").replaceChildren(
+    tile(landed.at(-1)[1], "Landed today", `${average.toFixed(1)} a day over the last 7`),
+    tile(snapshot.running.length, "Running now", `limits: ${snapshot.runner_caps}`),
+    tile(snapshot.todo_open, "To do", `${snapshot.planning_open} more in planning`),
+    tile(blocked, "Blocked", "need a decision or another goal"));
+}
+
+// The goal's id, linked to its file on main where the snapshot names one.
+function goalId(id, path) {
+  if (!snapshot.goals_repo || !path) return id;
+  return element("a", { target: "_blank", rel: "noopener noreferrer", "aria-label": `Goal file: ${id}`,
+    href: `https://github.com/${snapshot.goals_repo}/blob/main/${path.split("/").map(encodeURIComponent).join("/")}` }, id);
+}
+
+// The search at the top filters every list of goals: each word has to occur in
+// the goal's id, title or areas, or in a goal delivered with it.
+const searchWords = () => byId("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+function searched(goals) {
+  const words = searchWords();
+  return goals.filter(goal => {
+    const text = [goal.id || goal.goal, goal.title, goal.areas, goal.companions].flat().join(" ").toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+}
+const countOf = (shown, all) => shown.length === all.length ? String(all.length) : `${shown.length} of ${all.length}`;
+const emptyText = (all, text) => element("p", { class: "empty" }, all.length ? "No goals match." : text);
+
+function renderRunning() {
+  const running = searched(snapshot.running), outside = searched(snapshot.attended);
+  const drawPass = pass => {
+    const level = PASS_LEVELS[pass.label] || "warning";
+    return element("div", { class: "item" },
+      element("div", { class: "top" },
+        element("span", { class: "title" }, element("span", { class: `dot ${level}` }), pass.title || pass.goal),
+        facts(pass.kind, runnerName(pass.runner),
+          pass.complexity && complexityChip(`complexity ${pass.complexity} of 10`, pass.complexity),
+          pass.priority && "priority", pass.started && duration(snapshot.generated - pass.started))),
+      element("div", { class: "id" }, goalId(pass.goal, pass.path), ` · ${pass.label}`),
+      pass.step ? element("p", {}, pass.step) : null,
+      pass.note ? element("p", { class: "muted" }, pass.note) : null,
+      pass.companions.length ? element("p", { class: "muted small" }, `Also delivers: ${pass.companions.join(", ")}`) : null,
+      ["explore", "process"].includes(pass.kind) ? null :
+        messageControl("feedback", "running", pass.goal, pass.title));
+  };
+  const drawClaim = claim => element("div", { class: "item" },
+    element("div", { class: "top" },
+      element("span", { class: "title" }, element("span", { class: "dot" }), claim.title || claim.goal),
+      element("span", { class: "muted small" }, `outside the loop · active ${duration(claim.heartbeat_minutes * 60)} ago`)),
+    element("div", { class: "id" }, goalId(claim.goal, claim.path)),
+    messageControl("feedback", "running", claim.goal, claim.title));
+  redraw("running", () => [...running.map(drawPass), ...outside.map(drawClaim)]);
+  if (!running.length && !outside.length)
+    byId("running").append(emptyText([...snapshot.running, ...snapshot.attended], "Nothing is running."));
+  byId("running-count").textContent = countOf(running, snapshot.running)
+    + (snapshot.attended.length ? ` in the loop, ${countOf(outside, snapshot.attended)} outside` : "");
+}
+
+function showTip(target, text) {
+  const tip = byId("tip"), box = target.getBoundingClientRect();
+  tip.textContent = text;
+  tip.hidden = false;
+  tip.style.left = `${Math.min(Math.max(8, box.left + box.width / 2 - tip.offsetWidth / 2), innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${Math.max(8, box.top - tip.offsetHeight - 6)}px`;
+}
+function renderChart() {
+  const days = snapshot.landed_per_day, largest = Math.max(1, ...days.map(([, n]) => n));
+  const peak = days.findIndex(([, n]) => n === largest);
+  byId("tip").hidden = true;
+  byId("plot").replaceChildren(...days.map(([day, count], index) => {
+    const bar = element("i");
+    bar.style.height = `${count / largest * 126}px`;
+    const text = `${count} landed, ${dayName(day)}`;
+    const labelled = index === peak || index === days.length - 1;
+    const column = element("button", { class: "day", type: "button", "aria-label": text }, labelled ? String(count) : "", bar);
+    const target = () => showTip(bar, text), hide = () => { byId("tip").hidden = true; };
+    column.addEventListener("pointerenter", target); column.addEventListener("focus", target);
+    column.addEventListener("pointerleave", hide); column.addEventListener("blur", hide);
+    return column;
+  }));
+  byId("ticks").replaceChildren(...days.map(([day], index) =>
+    element("span", {}, (days.length - 1 - index) % 7 ? "" : dayName(day))));
+  byId("days").replaceChildren(element("tr", {}, element("th", {}, "Day"), element("th", { class: "num" }, "Landed")),
+    ...days.toReversed().map(([day, count]) => element("tr", {}, element("td", {}, dayName(day)), element("td", { class: "num" }, String(count)))));
+}
+
+function goControl(goal) {
+  if (!snapshot.actions_repo) return null;
+  const link = (verb, label) => element("a", { class: "action", target: "_blank", rel: "noopener noreferrer",
+    href: actionUrl(verb, goal.id, verb === "nogo" ? "" : GO_HINT),
+    "aria-label": `${label}: ${goal.title || goal.id}` }, label);
+  const parts = goal.go ? [goal.go === "force" ? "Forced" : "Go set", link("nogo", "Undo go")] : [link("go", "Go")];
+  if (goal.go !== "force" && goal.reason.startsWith("depends on ")) parts.push(link("go --force", "Force go"));
+  return element("div", {}, ...parts.flatMap((part, index) => index ? [" · ", part] : [part]));
+}
+// A text for one goal, handed to GitHub as a prefilled issue. A goal can be in
+// two lists at once (blocked, and running for its feedback), each with its form.
+const MESSAGES = {
+  answer: { label: "Answer", done: "The loop then records the answer and tries this goal again." },
+  feedback: { label: "Feedback", done: "A session then works it into this goal, before the goal starts or once its running pass ends, and replies on the issue." },
+};
+function messageControl(verb, list, id, title) {
+  if (!snapshot.actions_repo) return null;
+  const key = `${verb} ${list} ${id}`, { label, done } = MESSAGES[verb];
+  if (!messageForms.has(key)) {
+    const text = element("textarea", { required: "", "aria-label": `${label} for ${title || id}` });
+    const note = element("p", { class: "muted small", role: "status" });
+    const form = element("form", {}, text, element("button", { type: "submit" }, "Continue on GitHub"), note);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const url = actionUrl(verb, id, text.value);
+      if (url.length > LONGEST_URL) { note.textContent = "Too long to hand over to GitHub. Shorten the text."; return; }
+      open(url, "_blank", "noopener,noreferrer");
+      note.textContent = `Submit the issue on GitHub. ${done}`;
+    });
+    messageForms.set(key, element("details", { class: "message" }, element("summary", {}, label), form));
+  }
+  return messageForms.get(key);
+}
+// Redraws a list around the form someone is typing in. Building the new nodes
+// already takes the form out of the page, so the focus is read before.
+function redraw(list, buildNodes) {
+  const focused = document.activeElement;
+  byId(list).replaceChildren(...buildNodes());
+  if (byId(list).contains(focused)) focused.focus({ preventScroll: true });
+}
+// An answer releases a goal that a pass blocked with a question, or whose file
+// names a decision of the owner. Anything else in that file has to happen first.
+function answerControl(goal) {
+  if (!snapshot.actions_repo) return null;
+  if (!/^runtime: |\bnora-decision-/.test(goal.reason))
+    return element("p", { class: "muted small" }, "Waits for something an answer cannot bring about.");
+  return messageControl("answer", "blocked", goal.id, goal.title);
+}
+
+// What a pass wrote, laid out by the marks plain text has: blank lines, "- "
+// and "A: " or "1) " at the start of a line, "Label:" and `code`. A line that
+// does not end a sentence was only wrapped, and goes on in the next one.
+const CHOICE = /^\s*(?:Option\s+)?([A-Z]|\d{1,2})(?:\s*\((recommended)\))?[:.)]\s+(?=\S)/i, BULLET = /^\s*[-*\u2022]\s+/;
+const LABEL = /^([A-Z][^:.?!`]{1,60}:)(\s|$)/, SENTENCE_END = /[.:;?!)\]]$/;
+function inline(text) {
+  const label = text.match(LABEL)?.[1] || "";
+  return [label && element("b", {}, label), ...text.slice(label.length).split(/(`[^`]+`)/)
+    .map(part => /^`[^`]+`$/.test(part) ? element("code", {}, part.slice(1, -1)) : part)];
+}
+function prose(text) {
+  const blocks = [];
+  let last = null;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) { last = null; continue; }
+    const choice = line.match(CHOICE), bullet = line.match(BULLET);
+    const kind = choice ? "choice" : bullet ? "bullet" : "p";
+    if (kind === "p" && last && (/^\s{2,}/.test(line) && last.kind !== "p" || !SENTENCE_END.test(last.text))) {
+      last.text += ` ${line.trim()}`;
+      continue;
+    }
+    last = { kind, mark: choice?.[1], pick: Boolean(choice?.[2]), text: line.slice((choice || bullet)?.[0].length || 0).trim() };
+    blocks.push(last);
+  }
+  const box = element("div", { class: "prose" });
+  let list = null, listKind = "";
+  for (const { kind, mark, pick, text } of blocks) {
+    if (kind === "p") { box.append(element("p", {}, ...inline(text))); listKind = ""; continue; }
+    if (kind !== listKind) box.append(list = element("ul", { class: listKind = kind }));
+    list.append(kind === "choice"
+      ? element("li", {}, element("b", {}, mark), element("span", {},
+          ...inline(text.replace(/\s*\(recommended\)/i, "")),
+          pick || /\(recommended\)/i.test(text) ? element("span", { class: "pick" }, "Recommended") : null))
+      : element("li", {}, ...inline(text)));
+  }
+  return box;
+}
+
+// GitHub serves a video as plain bytes, which not every browser plays, so the
+// page loads it and names the type. Kept across refreshes: each loads once.
+const videos = new Map();
+function videoOf(name, caption) {
+  if (!videos.has(name)) {
+    const video = element("video", { controls: "", loop: "", playsinline: "", "aria-label": caption });
+    video.muted = true;
+    const box = element("div", {}, video, element("span", {}, caption));
+    videos.set(name, box);
+    fetch(pictureUrl(name)).then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.arrayBuffer();
+    }).then(bytes => { video.src = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" })); })
+      .catch(error => {
+        videos.delete(name);   // the next refresh tries again
+        box.replaceChildren(element("span", {}, `${caption}: video did not load (${error.message})`));
+      });
+  }
+  return videos.get(name);
+}
+
+// Comparison pictures are read from the goals' repository, stills and videos from this one.
+function pictureRow(goal) {
+  const words = text => text.replace(/\.(png|mp4)$/, "").replace(/[._\/-]+/g, " ");
+  const pictures = [
+    ...(snapshot.goals_repo ? goal.comparisons : []).map(path => [
+      `${RAW}/${snapshot.goals_repo}/main/${path}`, words(path.replace("docs/comparisons/", ""))]),
+    ...goal.pictures.map(name => [pictureUrl(name), words(name.split(".").slice(1, -2).join(".")), name])];
+  return pictures.length ? element("div", { class: "pictures" }, ...pictures.map(([url, caption, name]) =>
+    url.endsWith(".mp4") ? videoOf(name, caption) : element("a", { href: url, target: "_blank", rel: "noopener noreferrer" },
+      element("img", { src: url, alt: caption, loading: "lazy" }), element("span", {}, caption)))) : null;
+}
+
+function renderBlocked() {
+  const blocked = snapshot.queue.filter(goal => goal.state === "blocked"), goals = searched(blocked);
+  redraw("blocked", () => goals.map(goal => element("div", { class: "item" },
+    element("div", { class: "top" },
+      element("span", { class: "title" }, element("span", { class: "dot critical" }), goal.title || goal.id),
+      facts(priorityChip(goal), goal.complexity && `complexity ${goal.complexity} of 10`, runnerName(...goal.runners))),
+    element("div", { class: "id" }, goalId(goal.id, goal.path)),
+    prose(reasonText(goal.reason)), pictureRow(goal),
+    answerControl(goal), messageControl("feedback", "blocked", goal.id, goal.title))));
+  if (!goals.length) byId("blocked").append(emptyText(blocked, "Nothing is blocked."));
+  byId("blocked-count").textContent = countOf(goals, blocked);
+}
+
+function renderQueue() {
+  byId("legend").replaceChildren("Priority color shows complexity: 1", element("span", { class: "ramp" },
+    ...snapshot.complexity_colors.split(" ").map(index => element("i", { style: `background: ${cubeColor(index)}` }))), "10");
+  byId("go-hint").hidden = !snapshot.actions_repo;
+  const queue = snapshot.queue.filter(goal => goal.state !== "blocked");
+  const states = [...new Set(queue.map(goal => goal.state))].sort();
+  const select = byId("state"), chosen = select.value;
+  select.replaceChildren(element("option", { value: "" }, "All states"),
+    ...states.map(state => element("option", { value: state }, STATE_NAMES[state] || state)));
+  select.value = states.includes(chosen) ? chosen : "";
+  const matches = searched(queue).filter(goal => !select.value || goal.state === select.value);
+  const rows = showAll ? matches : matches.slice(0, FIRST_ROWS);
+  redraw("queue", () => rows.map(goal => element("tr", {},
+    element("td", { class: "num" }, priorityChip(goal)),
+    element("td", {}, goal.title || goal.id, element("div", { class: "id" }, goalId(goal.id, goal.path)),
+      facts(runnerName(...goal.runners), goal.complexity && `complexity ${goal.complexity} of 10`)),
+    element("td", { class: "state" }, stateChip(goal), goControl(goal)),
+    element("td", { class: "why" }, reasonText(goal.reason), messageControl("feedback", "queue", goal.id, goal.title)))));
+  byId("queue-empty").hidden = matches.length > 0;
+  byId("queue-count").textContent = countOf(matches, queue);
+  byId("more").hidden = matches.length <= rows.length;
+  byId("more").textContent = `Show all ${matches.length}`;
+}
+
+function renderLoop() {
+  const gate = verdict => [element("span", { class: `dot ${verdict.startsWith("open") ? "good" : "warning"}` }), verdict];
+  const limits = snapshot.runner_caps.split(", ").map(limit => limit.split(" "))
+    .map(([runner, limit]) => [runnerName(runner), ` ${limit}`]);
+  const rows = [["Phase", snapshot.phase],
+    ["Runner limits", limits.flatMap((limit, index) => index ? [" \u00a0 ", ...limit] : limit)],
+    ["Exploration", gate(snapshot.explore_gate)], ["Refinement", gate(snapshot.refine_gate)],
+    ["Last exploration", snapshot.last_explore],
+    ["Process review", `${snapshot.process_passes} of ${snapshot.process_every} passes until the next one`],
+    ["All goals", `${snapshot.counts.done || 0} delivered, ${snapshot.counts.dropped || 0} dropped`]];
+  byId("loop").replaceChildren(...rows.flatMap(([name, value]) => [element("dt", {}, name), element("dd", {}, ...[value].flat())]));
+}
+
+// Totals, settings and the chart are about the whole loop, not single goals, so
+// they make room for the matches while a search is on.
+function renderGoals() {
+  if (!snapshot) return;         // typed before the first snapshot: applied when it arrives
+  const searching = searchWords().length > 0;
+  for (const part of document.querySelectorAll(".overview")) part.hidden = searching;
+  for (const render of [renderRunning, renderBlocked, renderQueue]) render();
+}
+
+async function refresh() {
+  try {
+    const response = await fetch(SOURCE, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const next = await response.json();
+    const changed = !snapshot || next.generated > snapshot.generated;
+    fetchError = "";
+    if (changed) {
+      snapshot = next;
+      for (const render of [renderTiles, renderLoop, renderChart, renderGoals]) render();
+      byId("content").hidden = false;
+    }
+  } catch (error) {
+    fetchError = error.message;
+  }
+  renderStatus();
+}
+addEventListener("scroll", () => { byId("tip").hidden = true; }, { passive: true });
+// The search bar stays in view, so a search can start far down the page: the
+// matches are then shown from the first one.
+byId("search").addEventListener("input", () => { renderGoals(); scrollTo(0, 0); });
+byId("state").addEventListener("change", renderQueue);
+byId("more").addEventListener("click", () => { showAll = true; renderQueue(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+refresh();
+</script>
+</body>
+</html>
