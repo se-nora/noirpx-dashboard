@@ -267,11 +267,12 @@ function renderTiles() {
     tile(blocked, "Blocked", "need a decision or another goal"));
 }
 
-// The goal's id, linked to its file on main where the snapshot names one.
+// The goal's id, linked to its file at the commit the snapshot was made from: on
+// main the file moves when the goal starts, blocks or merges.
 function goalId(id, path) {
   if (!snapshot.goals_repo || !path) return id;
   return element("a", { target: "_blank", rel: "noopener noreferrer", "aria-label": `Goal file: ${id}`,
-    href: `https://github.com/${snapshot.goals_repo}/blob/main/${path.split("/").map(encodeURIComponent).join("/")}` }, id);
+    href: `https://github.com/${snapshot.goals_repo}/blob/${snapshot.goals_commit}/${path.split("/").map(encodeURIComponent).join("/")}` }, id);
 }
 
 // The search at the top filters every list of goals: each word has to occur in
@@ -458,7 +459,7 @@ function pictureRow(goal) {
   const words = text => text.replace(/\.(png|mp4)$/, "").replace(/[._\/-]+/g, " ");
   const pictures = [
     ...(snapshot.goals_repo ? goal.comparisons.filter(path => path.endsWith(".png")) : []).map(path => [
-      `${RAW}/${snapshot.goals_repo}/main/${path}`, words(path.replace("docs/comparisons/", ""))]),
+      `${RAW}/${snapshot.goals_repo}/${snapshot.goals_commit}/${path}`, words(path.replace("docs/comparisons/", ""))]),
     ...goal.pictures.map(name => [pictureUrl(name), words(name.split(".").slice(1, -2).join(".")), name])];
   return pictures.length ? element("div", { class: "pictures" }, ...pictures.map(([url, caption, name]) =>
     url.endsWith(".mp4") ? videoOf(name, caption) : element("a", { href: url, target: "_blank", rel: "noopener noreferrer" },
